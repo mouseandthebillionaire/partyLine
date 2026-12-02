@@ -17,7 +17,6 @@ public class balloonBlow : MonoBehaviour
     readonly Vector3[] corners = new Vector3[4];
     int contenders;
     bool ended;
-    bool scoresHidden;
 
     public Image[] crosshairs;
     // Canvas pixels per second.
@@ -50,6 +49,9 @@ public class balloonBlow : MonoBehaviour
             if (image != null && GlobalVariables.S != null && (uint)i < (uint)GlobalVariables.S.phoneColors.Length)
                 image.color = GlobalVariables.S.phoneColors[i];
         }
+
+        if (MinigameManager.S != null)
+            MinigameManager.S.HideInputDisplay();
 
         StartCoroutine(RunGame());
     }
@@ -154,14 +156,6 @@ public class balloonBlow : MonoBehaviour
         TryPop();
         EliminateOffscreen();
         CheckLastStanding();
-    }
-
-    void LateUpdate()
-    {
-        if (scoresHidden || MinigameManager.S == null || MinigameManager.S.inputDisplay == null) return;
-        if (!MinigameManager.S.inputDisplay.activeSelf) return;
-        MinigameManager.S.inputDisplay.SetActive(false);
-        scoresHidden = true;
     }
 
     void TryPop()

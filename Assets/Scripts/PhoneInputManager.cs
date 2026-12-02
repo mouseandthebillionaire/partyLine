@@ -506,7 +506,8 @@ public class PhoneInputManager : MonoBehaviour
         Quiz,
         Type,
         Price,
-        Bugs
+        Bugs,
+        Bomb
     }
 
     bool DocumentingNow()
@@ -561,6 +562,7 @@ public class PhoneInputManager : MonoBehaviour
         var maths = kind == DocKind.Maths ? FindAnyObjectByType<Maths>() : null;
         var quiz = kind == DocKind.Quiz ? FindAnyObjectByType<Quizshow>() : null;
         var typing = kind == DocKind.Type ? FindAnyObjectByType<TTT>() : null;
+        var bomb = kind == DocKind.Bomb ? FindAnyObjectByType<BombDefuser>() : null;
 
         for (int phone = 0; phone < phones; phone++)
         {
@@ -595,6 +597,9 @@ public class PhoneInputManager : MonoBehaviour
                     if (Due(phone, 0.32f + phone * 0.05f))
                         Tap(phone, Random.Range(0, 12));
                     break;
+                case DocKind.Bomb:
+                    PlayBomb(phone, bomb);
+                    break;
             }
         }
     }
@@ -615,6 +620,7 @@ public class PhoneInputManager : MonoBehaviour
         if (FindAnyObjectByType<TTT>() != null) return (int)DocKind.Type;
         if (FindAnyObjectByType<PriceMatch>() != null) return (int)DocKind.Price;
         if (FindAnyObjectByType<BugSquasher>() != null) return (int)DocKind.Bugs;
+        if (FindAnyObjectByType<BombDefuser>() != null) return (int)DocKind.Bomb;
         return (int)DocKind.Idle;
     }
 
@@ -690,8 +696,43 @@ public class PhoneInputManager : MonoBehaviour
         if (game == null) return;
         int key = game.NextKey(phone);
         if (key < 0) return;
-        if (Due(phone, 0.32f + phone * 0.06f))
+        if (Due(phone, 0.85f + phone * 0.18f))
             Tap(phone, Mathf.Clamp(key, 0, 9));
+    }
+
+    void PlayBomb(int phone, BombDefuser game)
+    {
+        if (game == null || game.Failed) return;
+        if (phone != game.NextPhone()) return;
+        int key = game.NextKey();
+        if (key < 0) return;
+
+        // One clock for the whole list. A new phone would otherwise press on the next frame.
+        if (_nextTap[0] <= 0f)
+            _nextTap[0] = Time.time + Random.Range(0.5f, 2f);
+        if (Time.time < _nextTap[0]) return;
+        _nextTap[0] = Time.time + Random.Range(0.5f, 2f);
+
+        // Each logged-in phone rolls once. playerAccuracy 1 never misses.
+        if (_demoRound == -1)
+        {
+            _demoRound = 0;
+            float accuracy = Mathf.Clamp01(game.playerAccuracy);
+            int count = PhoneCount();
+            for (int i = 0; i < count; i++)
+                _tapped[i] = PhoneIn(i) && Random.value > accuracy;
+        }
+        if (_tapped[phone])
+            key = WrongKey(key);
+
+        Tap(phone, key);
+    }
+
+    static int WrongKey(int correct)
+    {
+        int key = Random.Range(0, 11);
+        if (key >= correct) key++;
+        return key;
     }
 
     void PlayPrice(int phone)

@@ -1,9 +1,11 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using UnityEngine.SceneManagement;
+using Random = UnityEngine.Random;
 
 public class MinigameManager : MonoBehaviour
 {
@@ -55,6 +57,11 @@ public class MinigameManager : MonoBehaviour
     public int testMinigame = 0;
 
     public static MinigameManager S;
+
+    bool scoresHidden;
+    bool timerRunning;
+    float timerEnds;
+    Action timerEnded;
 
     void Awake() {
         S = this;
@@ -121,7 +128,19 @@ public class MinigameManager : MonoBehaviour
         }
     }
 
+    public void HideInputDisplay()
+    {
+        scoresHidden = true;
+        if (inputDisplay != null)
+            inputDisplay.SetActive(false);
+    }
+
     private void ShowInputDisplay() {
+        if (scoresHidden) {
+            if (inputDisplay != null)
+                inputDisplay.SetActive(false);
+            return;
+        }
         inputDisplay.SetActive(true);
         if (GlobalVariables.S == null) return;
 
@@ -131,12 +150,42 @@ public class MinigameManager : MonoBehaviour
         }
     }
 
-    public void TimerActive(){
+    public void StartTimer(float seconds, Action onEnded = null)
+    {
+        if (seconds <= 0f) seconds = 20f;
+        timerEnds = Time.time + seconds;
+        timerEnded = onEnded;
+        timerRunning = true;
+        if (timerText == null) return;
         timerText.gameObject.SetActive(true);
+        timerText.text = Mathf.CeilToInt(seconds).ToString();
+    }
+
+    public void StopTimer()
+    {
+        timerRunning = false;
+        timerEnded = null;
+    }
+
+    void Update()
+    {
+        if (!timerRunning) return;
+
+        float left = timerEnds - Time.time;
+        if (timerText != null)
+            timerText.text = Mathf.CeilToInt(Mathf.Max(0f, left)).ToString();
+        if (left > 0f) return;
+
+        timerRunning = false;
+        Action done = timerEnded;
+        timerEnded = null;
+        if (done != null)
+            done();
     }
 
 
     public void EndGame(int? winner = null) {
+        StopTimer();
         if (!winner.HasValue)
             winner = CalculateScore();
 		game.SetActive(false);
@@ -144,7 +193,15 @@ public class MinigameManager : MonoBehaviour
         StartCoroutine(AnnounceWinner(winner.Value));
 	}
 
-    private IEnumerator AnnounceWinner(int _winner) {
+    public void AnnounceWinner(string announcement)
+    {
+        StopTimer();
+        game.SetActive(false);
+        timerText.gameObject.SetActive(false);
+        StartCoroutine(AnnounceWinner(-1, announcement));
+    }
+
+    private IEnumerator AnnounceWinner(int _winner, string announcement = null) {
         // Stop the game music
         gameMusic.Stop();
 
@@ -153,21 +210,25 @@ public class MinigameManager : MonoBehaviour
         // Show the winnerDisplay
         winnerDisplay.SetActive(true);
         TextMeshProUGUI label = winnerDisplay.GetComponentInChildren<TextMeshProUGUI>(true);
-        bool hasWinner = _winner != 98 && _winner != 99;
+        bool custom = !string.IsNullOrEmpty(announcement);
+        bool hasWinner = !custom && _winner != 98 && _winner != 99;
         if (label != null) {
-            if (_winner == 99){
+            bool won = true;
+            if (custom) {
+                label.text = announcement;
+                won = announcement == "YOU WIN";
+            } else if (_winner == 99){
                 label.text = "nobody wins";
-                crowdReaction.clip = crowdReactions[0];
-                resultRiff.clip = resultRiffs[0];
+                won = false;
             } else if (_winner == 98){
                 label.text = "it's a tie";
-                crowdReaction.clip = crowdReactions[1];
-                resultRiff.clip = resultRiffs[1];
             } else {
                 label.text = GlobalVariables.S.phoneNames[_winner] + " wins!";
-                crowdReaction.clip = crowdReactions[1];
-                resultRiff.clip = resultRiffs[1];
             }
+
+            int clip = won ? 1 : 0;
+            crowdReaction.clip = crowdReactions[clip];
+            resultRiff.clip = resultRiffs[clip];
         }
         ShowWinnerCharacter(hasWinner ? _winner : -1);
         // Randomly rotate the winnerDisplay
@@ -294,6 +355,8 @@ public class MinigameManager : MonoBehaviour
 
 
     private void Reset() {
+        scoresHidden = false;
+
         // Clear the Keys
         for (int i = 0; i < inputKeys.Length; i++) {
             inputKeys[i] = 99;

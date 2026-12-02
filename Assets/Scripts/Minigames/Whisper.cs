@@ -16,7 +16,6 @@ public class Whisper : MonoBehaviour
     float[] held;
     bool[] shutOut;
     bool colored;
-    float endsAt;
     bool ended;
 
     void Start()
@@ -49,23 +48,21 @@ public class Whisper : MonoBehaviour
                 ClearTime(i);
         }
 
-        endsAt = Time.time + gameLength;
-        MinigameManager.S.TimerActive();
-        ShowTimer(gameLength);
+        if (MinigameManager.S != null)
+            MinigameManager.S.StartTimer(gameLength, TimeUp);
+    }
+
+    void TimeUp()
+    {
+        if (ended) return;
+        ended = true;
+        if (MinigameManager.S != null)
+            MinigameManager.S.EndGame();
     }
 
     void Update()
     {
         if (ended || held == null) return;
-
-        float left = endsAt - Time.time;
-        ShowTimer(left);
-        if (left <= 0f) {
-            ended = true;
-            if (MinigameManager.S != null)
-                MinigameManager.S.EndGame();
-            return;
-        }
 
         if (PhoneInputManager.S == null) return;
 
@@ -143,13 +140,6 @@ public class Whisper : MonoBehaviour
         MinigameManager.S.inputTimes[phone] = 0;
         if (MinigameManager.S.inputDisplayTexts[phone] != null)
             MinigameManager.S.inputDisplayTexts[phone].text = "";
-    }
-
-    void ShowTimer(float secondsLeft)
-    {
-        if (MinigameManager.S == null || MinigameManager.S.timerText == null) return;
-        int seconds = Mathf.CeilToInt(Mathf.Max(0f, secondsLeft));
-        MinigameManager.S.timerText.text = seconds.ToString();
     }
 
     void ShowTime(int phone, float seconds)

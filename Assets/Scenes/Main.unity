@@ -891,6 +891,11 @@ MonoBehaviour:
     minigameIndex: 12
     sceneName: 
     color: {r: 0.20790316, g: 0.50428396, b: 0.6037736, a: 0}
+  - code: 911
+    kind: 0
+    minigameIndex: 13
+    sceneName: 
+    color: {r: 0.2, g: 0.2, b: 0.2, a: 0}
   phones:
   - {fileID: 1020245733}
   - {fileID: 93115449}
